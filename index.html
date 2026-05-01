@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>BigID Deal Prep — Slackbot Demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Open Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #F4F4F6;
+    margin: 0;
+    padding: 32px 24px;
+    color: #2E2D32;
+  }
+  .page {
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .page-header {
+    margin-bottom: 24px;
+  }
+  .page-title {
+    font-family: 'Montserrat', sans-serif;
+    font-weight: 800;
+    font-size: 28px;
+    margin: 0 0 6px;
+    background: linear-gradient(90deg, #8735FF, #FF3592, #FF6B35);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    display: inline-block;
+  }
+  .page-sub {
+    color: #666;
+    font-size: 14px;
+    margin: 0;
+  }
+
+  .controls {
+    background: white;
+    border: 1px solid #E5E7EB;
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .controls-label {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 11px;
+    color: #666;
+    margin-bottom: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 700px) {
+    .scenario-grid { grid-template-columns: 1fr; }
+  }
+  .sbtn {
+    text-align: left;
+    padding: 12px 14px;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    background: white;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #2E2D32;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .sbtn:hover {
+    background: #FAFAFB;
+    border-color: #D1D5DB;
+  }
+  .sbtn.active {
+    background: linear-gradient(90deg, rgba(135,53,255,0.08), rgba(255,53,146,0.08), rgba(255,107,53,0.08));
+    border-color: #FF3592;
+    box-shadow: 0 0 0 3px rgba(255,53,146,0.1);
+  }
+
+  .slack {
+    background: #1A1D21;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+  }
+
+  .titlebar {
+    background: #350D36;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .traffic { display: flex; gap: 7px; }
+  .traffic span { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .tr { background: #FF5F57; }
+  .ty { background: #FEBC2E; }
+  .tg { background: #28C840; }
+  .tbar-text {
+    color: rgba(255,255,255,0.75);
+    font-size: 13px;
+    font-weight: 500;
+    flex: 1;
+    text-align: center;
+  }
+
+  .strip {
+    background: #19171D;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    flex-wrap: wrap;
+  }
+  .ws-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #8735FF, #FF3592, #FF6B35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 800;
+    font-size: 13px;
+  }
+  .ws-name { color: white; font-weight: 700; font-size: 14px; }
+  .strip-div { width: 1px; height: 18px; background: rgba(255,255,255,0.15); }
+  .ch {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 13px;
+    color: rgba(255,255,255,0.6);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .ch:hover { background: rgba(255,255,255,0.05); }
+  .ch.active { background: #1164A3; color: white; font-weight: 600; }
+  .hash { opacity: 0.7; margin-right: 2px; }
+
+  .ch-header {
+    padding: 12px 18px;
+    background: #1A1D21;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ch-name { font-weight: 700; font-size: 15px; color: white; }
+  .ch-meta {
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255,255,255,0.15);
+    margin-left: 4px;
+  }
+
+  .messages {
+    background: #1A1D21;
+    padding: 14px 0 6px;
+    min-height: 400px;
+  }
+  .row { display: flex; gap: 12px; padding: 10px 18px; }
+  .row:hover { background: rgba(255,255,255,0.02); }
+  .av {
+    width: 38px;
+    height: 38px;
+    border-radius: 5px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    color: white;
+  }
+  .av-user { background: #4A154B; }
+  .av-bot {
+    background: white;
+    font-family: 'Montserrat', sans-serif;
+  }
+  .av-bot-inner {
+    background: linear-gradient(90deg, #8735FF, #FF3592, #FF6B35);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: -0.02em;
+  }
+  .body { flex: 1; min-width: 0; color: #D1D2D3; font-size: 14.5px; line-height: 1.46; }
+  .name { font-weight: 700; font-size: 14.5px; color: white; margin-right: 8px; }
+  .tag {
+    display: inline-block;
+    font-size: 10px;
+    background: rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.65);
+    padding: 1px 5px;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 6px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .pill {
+    display: inline-block;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #8735FF, #FF3592, #FF6B35);
+    color: white;
+    letter-spacing: 0.04em;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+  .time { font-size: 12px; color: rgba(255,255,255,0.4); }
+  .content { margin-top: 3px; }
+  .slash {
+    font-family: ui-monospace, Menlo, monospace;
+    background: rgba(29,28,29,0.5);
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 13px;
+    color: #E8912D;
+  }
+
+  .stack {
+    background: rgba(255,255,255,0.03);
+    border-left: 3px solid #FF3592;
+    padding: 16px 16px;
+    margin-top: 8px;
+    border-radius: 0 6px 6px 0;
+  }
+  .sec { margin-top: 16px; }
+  .sec:first-child { margin-top: 0; }
+  .sec-title {
+    font-family: 'Montserrat', sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    color: rgba(255,255,255,0.55);
+    margin-bottom: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(90deg, #8735FF, #FF3592);
+    color: white;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    font-size: 10.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .num.s2 { background: linear-gradient(90deg, #FF3592, #FF6B35); }
+  .num.s3 { background: linear-gradient(90deg, #8735FF, #FF6B35); }
+  .num.s4 { background: linear-gradient(90deg, #FF6B35, #FF3592); }
+
+  .card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 6px;
+    padding: 10px 13px;
+    margin-bottom: 7px;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .card-title { font-weight: 700; color: #E8E8E8; font-size: 13.5px; }
+  .card-meta { color: rgba(255,255,255,0.6); font-size: 12.5px; margin-top: 2px; }
+  .asset { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .asset-btn {
+    font-size: 12px;
+    padding: 5px 11px;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    color: #D1D2D3;
+    font-family: inherit;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .asset-btn:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.35);
+  }
+  .obj-q { font-weight: 700; color: #E8E8E8; font-size: 13.5px; margin-bottom: 4px; }
+  .obj-a { color: rgba(255,255,255,0.72); font-size: 12.5px; line-height: 1.55; }
+  .cite {
+    font-size: 11.5px;
+    color: rgba(255,255,255,0.4);
+    margin-top: 14px;
+    padding-top: 11px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .fb-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 11px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .fb-btn {
+    font-size: 12px;
+    padding: 5px 12px;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    color: #D1D2D3;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .fb-btn:hover { background: rgba(255,255,255,0.06); }
+  .fb-btn.up-on {
+    background: rgba(46,160,67,0.18);
+    color: #4ED668;
+    border-color: #4ED668;
+  }
+  .fb-btn.dn-on {
+    background: rgba(248,81,73,0.18);
+    color: #FF6B57;
+    border-color: #FF6B57;
+  }
+  .fb-lbl { font-size: 12px; color: rgba(255,255,255,0.5); }
+
+  .input-wrap {
+    padding: 12px 18px 16px;
+    background: #1A1D21;
+  }
+  .input {
+    background: #222529;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px;
+    padding: 10px 13px;
+    color: rgba(255,255,255,0.5);
+    font-size: 13.5px;
+  }
+
+  .typing { display: inline-flex; gap: 5px; padding: 6px 0; }
+  .typing span {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.4);
+    animation: tb 1.2s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.15s; }
+  .typing span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes tb { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+
+  .footer-note {
+    margin-top: 24px;
+    text-align: center;
+    color: #999;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="page-header">
+    <h1 class="page-title">Deal Prep — Slackbot Prototype</h1>
+    <p class="page-sub">Click any scenario below to see how an AE gets instant deal context inside Slack.</p>
+  </div>
+
+  <div class="controls">
+    <div class="controls-label">Pick a scenario</div>
+    <div class="scenario-grid" id="scenarios">
+      <button class="sbtn active" data-s="ciso">CISO at a financial institution looking for DSPM</button>
+      <button class="sbtn" data-s="healthcare">VP Data at a healthcare org, evaluating us vs. Varonis</button>
+      <button class="sbtn" data-s="manufacturing">Manufacturer renewal — pushback on price</button>
+      <button class="sbtn" data-s="retail">Retail prospect, "current solution is fine"</button>
+    </div>
+  </div>
+
+  <div class="slack">
+    <div class="titlebar">
+      <div class="traffic"><span class="tr"></span><span class="ty"></span><span class="tg"></span></div>
+      <div class="tbar-text" id="tbar">BigID Sales · #deal-firstnational-bank</div>
+    </div>
+
+    <div class="strip">
+      <div class="ws-icon">B</div>
+      <div class="ws-name">BigID Sales</div>
+      <div class="strip-div"></div>
+      <div class="ch active" data-c="deal-firstnational-bank"><span class="hash">#</span>deal-firstnational-bank</div>
+      <div class="ch" data-c="deal-northstar-health"><span class="hash">#</span>deal-northstar-health</div>
+      <div class="ch" data-c="deal-apex-industrial"><span class="hash">#</span>deal-apex-industrial</div>
+      <div class="ch" data-c="deal-coastal-retail"><span class="hash">#</span>deal-coastal-retail</div>
+    </div>
+
+    <div class="ch-header">
+      <span class="hash" style="color: rgba(255,255,255,0.6); font-size: 16px;">#</span>
+      <span class="ch-name" id="chname">deal-firstnational-bank</span>
+      <span class="ch-meta">Private · 4 members</span>
+    </div>
+
+    <div class="messages" id="conv"></div>
+
+    <div class="input-wrap">
+      <div class="input" id="inp">Message #deal-firstnational-bank</div>
+    </div>
+  </div>
+
+  <p class="footer-note">Prototype for leadership review · Sample data for demonstration only</p>
+</div>
+
+<script>
+const scenarios = {
+  ciso: {
+    channel: "deal-firstnational-bank",
+    query: "/deal-prep I'm meeting with a CISO of a financial institution who's looking for a DSPM tool",
+    customers: [
+      { name: "Pacific Trust Bank", meta: "$120B AUM · DSPM deployed Q3 2025 — reduced PCI audit scope by 47%" },
+      { name: "Summit Capital Partners", meta: "Asset manager · uses BigID for shadow data discovery across 12 SaaS apps" },
+      { name: "Meridian Federal Credit Union", meta: "Mid-market FI · replaced manual DLP reviews with automated classification" }
+    ],
+    assets: [
+      { title: "DSPM for Financial Services — buyer's guide", meta: "Updated 2 months ago · 14 pages" },
+      { title: "FinServ ROI calculator one-pager", meta: "Used in 31 closed-won deals" },
+      { title: "CISO talk track: data risk vs. data governance", meta: "Featured in last 4 enablement sessions" }
+    ],
+    objections: [
+      { q: "How is BigID different from our existing DLP?", a: "DLP watches the egress; DSPM tells you what data you have and where the risk is *before* anything moves. Lead with the audit-scope reduction story — that's the wedge for security-first buyers." },
+      { q: "We're already in the middle of a Microsoft Purview rollout.", a: "Position as complementary, not competitive. Purview classifies what's in M365; BigID covers the long tail (Snowflake, S3, unmanaged SaaS). Use the Pacific Trust dual-deployment slide." },
+      { q: "What's the time-to-value? I can't sell another 9-month implementation.", a: "First risk findings within 14 days of connector setup. Bring the Summit Capital case — they had board-ready findings in 3 weeks." },
+      { q: "How do you handle data residency for our EU operations?", a: "Regional deployment options, no data leaves the customer environment for scanning. Reference the FinServ buyer's guide, page 9." }
+    ],
+    competitive: null
+  },
+  healthcare: {
+    channel: "deal-northstar-health",
+    query: "/deal-prep VP of Data at a regional healthcare system, comparing BigID to Varonis",
+    customers: [
+      { name: "Northstar Health Network", meta: "8-hospital system · chose BigID over Varonis for cloud-native data stores" },
+      { name: "Cascade Medical Group", meta: "Multi-state provider · HIPAA audit prep was the wedge" },
+      { name: "Riverbend Healthcare", meta: "Replaced Varonis after 18-month deployment stalled" }
+    ],
+    assets: [
+      { title: "Healthcare data security buyer's guide", meta: "Updated 3 weeks ago" },
+      { title: "BigID vs. Varonis battlecard", meta: "Refreshed Q1 — includes new pricing comparison" },
+      { title: "HIPAA + DSPM compliance mapping doc", meta: "Co-authored with our compliance team" }
+    ],
+    objections: [
+      { q: "Varonis has been around longer — aren't they more proven?", a: "Acknowledge it, then pivot: Varonis was built for on-prem file shares. Healthcare data has moved to Epic on Azure, Snowflake, and clinical SaaS. Use the Riverbend story — they ripped out Varonis specifically because of this." },
+      { q: "Our security team already knows Varonis.", a: "Familiarity bias is real. Counter with deployment speed: Northstar was live in 5 weeks vs. their projected 9-month Varonis rollout. Bring the implementation timeline slide." },
+      { q: "How do you handle PHI specifically?", a: "Pre-built PHI classifiers, HIPAA-aligned reporting templates. The compliance mapping doc has the side-by-side." },
+      { q: "What about EHR integration — does this work with Epic?", a: "Yes for the data layer (Snowflake, Azure SQL behind Epic). BigID doesn't touch the EHR app itself, which is actually a security advantage. Cascade Medical is the reference." }
+    ],
+    competitive: {
+      title: "Varonis battlecard — top 3 talking points",
+      points: [
+        "Cloud-native architecture vs. their retrofitted cloud support",
+        "14-day time-to-value vs. their 6-9 month average deployment",
+        "Per-data-source pricing vs. their per-user model that gets expensive at scale"
+      ]
+    }
+  },
+  manufacturing: {
+    channel: "deal-apex-industrial",
+    query: "/deal-prep Renewal conversation with a manufacturing customer — they're pushing back on a 12% price increase",
+    customers: [
+      { name: "Apex Industrial", meta: "Renewed at +9% after value review · IP protection use case" },
+      { name: "Global Components Mfg", meta: "Expanded contract during renewal · added 3 new business units" },
+      { name: "Western Steel & Alloy", meta: "Multi-year deal closed instead of annual renewal — locked in lower escalator" }
+    ],
+    assets: [
+      { title: "Renewal value review template", meta: "Used by top 3 CSMs" },
+      { title: "Manufacturing IP protection case studies", meta: "Bundle of 4 customer stories" },
+      { title: "Multi-year deal calculator", meta: "Shows 3-yr TCO vs. annual renewals" }
+    ],
+    objections: [
+      { q: "Budget is flat this year — we can't absorb a 12% increase.", a: "Reframe from price to value delivered. Pull the usage report and quantify: incidents prevented, audit hours saved, data sources scanned. Apex Industrial used this exact framing to justify +9%." },
+      { q: "We could just go to market and see what competitors charge.", a: "Acknowledge their right to do that, then quantify switching cost. Bring the implementation timeline and the 'what we'd lose in transition' worksheet. Don't be defensive — be confident in BigID's value." },
+      { q: "Can you justify the 12%? What's new?", a: "Lead with what they're getting that they weren't a year ago: new classifiers, new integrations, new compliance modules. The product gets better; the price reflects that." },
+      { q: "What if we sign a multi-year deal?", a: "This is the win. Multi-year locks in a lower escalator (typically 5-7% vs 10-12% annual). Western Steel is your reference — they did this and it became a CFO-friendly story." }
+    ],
+    competitive: null
+  },
+  retail: {
+    channel: "deal-coastal-retail",
+    query: "/deal-prep Discovery call with a retail prospect, they said 'our current solution is fine'",
+    customers: [
+      { name: "Northgate Retail Group", meta: "Said the same thing in discovery · closed 4 months later after a near-miss breach" },
+      { name: "Coastal Outfitters", meta: "Switched from a 'fine' incumbent after PCI audit findings" },
+      { name: "Urban Market Co", meta: "Omnichannel retailer · expanded data footprint exposed gaps incumbent couldn't see" }
+    ],
+    assets: [
+      { title: "Discovery question framework: cracking 'we're fine'", meta: "Top-rep playbook · 12 questions" },
+      { title: "Retail data risk landscape report", meta: "Industry trends + benchmarks" },
+      { title: "PCI scope reduction calculator", meta: "Quick win for any retail conversation" }
+    ],
+    objections: [
+      { q: "Our current solution covers what we need.", a: "Don't argue. Ask: 'When you say covers what you need — what does success look like in 12 months?' Then map gaps. The discovery framework doc has the full sequence." },
+      { q: "We don't have a data breach problem.", a: "Reframe to scope and audit cost, not breach risk. Northgate said this exact thing — then PCI scope ballooned and they came back. The PCI calculator is the unlock." },
+      { q: "Switching tools is too disruptive.", a: "Don't sell a rip-and-replace. Lead with running BigID in parallel for 90 days on one data source. Coastal Outfitters started this way." },
+      { q: "Send me some info and I'll review.", a: "The 'send info' graveyard. Counter with a specific next step: a 30-min finding session on one of their cloud data sources. Concrete > collateral." }
+    ],
+    competitive: null
+  }
+};
+
+const conv = document.getElementById('conv');
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function renderQuery(q) {
+  const parts = q.split(' ');
+  return '<span class="slash">' + esc(parts[0]) + '</span> ' + esc(parts.slice(1).join(' '));
+}
+
+function updateChrome(key) {
+  const ch = scenarios[key].channel;
+  document.getElementById('chname').textContent = ch;
+  document.getElementById('tbar').textContent = 'BigID Sales · #' + ch;
+  document.getElementById('inp').textContent = 'Message #' + ch;
+  document.querySelectorAll('.ch').forEach(function(c) {
+    if (c.dataset.c === ch) {
+      c.classList.add('active');
+    } else {
+      c.classList.remove('active');
+    }
+  });
+}
+
+function buildResponse(s) {
+  let h = '<div class="stack">';
+
+  h += '<div class="sec"><div class="sec-title"><span class="num">1</span>Relevant customers</div>';
+  s.customers.forEach(function(c) {
+    h += '<div class="card"><div class="card-title">' + esc(c.name) + '</div><div class="card-meta">' + esc(c.meta) + '</div></div>';
+  });
+  h += '</div>';
+
+  h += '<div class="sec"><div class="sec-title"><span class="num s2">2</span>Share-ready assets</div>';
+  s.assets.forEach(function(a) {
+    h += '<div class="card"><div class="asset"><div style="min-width:0;"><div class="card-title">' + esc(a.title) + '</div><div class="card-meta">' + esc(a.meta) + '</div></div><button class="asset-btn">Open &#8599;</button></div></div>';
+  });
+  h += '</div>';
+
+  h += '<div class="sec"><div class="sec-title"><span class="num s3">3</span>Likely objections</div>';
+  s.objections.forEach(function(o) {
+    h += '<div class="card"><div class="obj-q">' + esc(o.q) + '</div><div class="obj-a">' + esc(o.a) + '</div></div>';
+  });
+  h += '</div>';
+
+  h += '<div class="sec"><div class="sec-title"><span class="num s4">4</span>Competitive note</div>';
+  if (s.competitive) {
+    h += '<div class="card"><div class="card-title">' + esc(s.competitive.title) + '</div>';
+    s.competitive.points.forEach(function(p) {
+      h += '<div class="obj-a" style="margin-top:6px;">&bull; ' + esc(p) + '</div>';
+    });
+    h += '</div>';
+  } else {
+    h += '<div class="card"><div class="card-meta">No competitor specified — reply in thread with a name to pull the battlecard.</div></div>';
+  }
+  h += '</div>';
+
+  h += '<div class="cite">Sources: Salesforce, Highspot, Gong &middot; Generated in 1.8s</div>';
+  h += '<div class="fb-row"><span class="fb-lbl">Was this useful?</span><button class="fb-btn fb-up">&#128077; Useful</button><button class="fb-btn fb-dn">&#128078; Missed the mark</button></div>';
+  h += '</div>';
+  return h;
+}
+
+function wireFeedback(el) {
+  const up = el.querySelector('.fb-up');
+  const dn = el.querySelector('.fb-dn');
+  const lbl = el.querySelector('.fb-lbl');
+  if (!up || !dn) return;
+  up.addEventListener('click', function() {
+    up.classList.add('up-on');
+    dn.classList.remove('dn-on');
+    lbl.textContent = 'Logged — thanks';
+  });
+  dn.addEventListener('click', function() {
+    dn.classList.add('dn-on');
+    up.classList.remove('up-on');
+    lbl.textContent = 'Logged — what was off?';
+  });
+}
+
+function render(key) {
+  const s = scenarios[key];
+  conv.innerHTML = '';
+  updateChrome(key);
+
+  const userMsg = document.createElement('div');
+  userMsg.className = 'row';
+  userMsg.innerHTML =
+    '<div class="av av-user">JM</div>' +
+    '<div class="body">' +
+    '<div><span class="name">Jordan Marks</span><span class="time">2:14 PM</span></div>' +
+    '<div class="content">' + renderQuery(s.query) + '</div>' +
+    '</div>';
+  conv.appendChild(userMsg);
+
+  const botMsg = document.createElement('div');
+  botMsg.className = 'row';
+  botMsg.innerHTML =
+    '<div class="av av-bot"><span class="av-bot-inner">BiG</span></div>' +
+    '<div class="body">' +
+    '<div><span class="name">Deal Prep</span><span class="tag">APP</span><span class="pill">BigID</span><span class="time">2:14 PM</span></div>' +
+    '<div class="content"><div class="typing"><span></span><span></span><span></span></div></div>' +
+    '</div>';
+  conv.appendChild(botMsg);
+
+  setTimeout(function() {
+    botMsg.querySelector('.content').innerHTML = buildResponse(s);
+    wireFeedback(botMsg);
+  }, 700);
+}
+
+document.querySelectorAll('.sbtn').forEach(function(b) {
+  b.addEventListener('click', function() {
+    document.querySelectorAll('.sbtn').forEach(function(x) { x.classList.remove('active'); });
+    b.classList.add('active');
+    render(b.dataset.s);
+  });
+});
+
+document.querySelectorAll('.ch').forEach(function(c) {
+  c.addEventListener('click', function() {
+    const ch = c.dataset.c;
+    const key = Object.keys(scenarios).find(function(k) { return scenarios[k].channel === ch; });
+    if (key) {
+      document.querySelectorAll('.sbtn').forEach(function(x) {
+        x.classList.toggle('active', x.dataset.s === key);
+      });
+      render(key);
+    }
+  });
+});
+
+render('ciso');
+</script>
+</body>
+</html>
